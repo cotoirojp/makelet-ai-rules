@@ -1,0 +1,26 @@
+{
+  "name": "makelet-ai-rules",
+  "owner": {
+    "name": "makelet"
+  },
+  "metadata": {
+    "description": "makelet（makelet.dev）の AI へのルールのスキル"
+  },
+  "plugins": [
+    {
+      "name": "makelet-basic",
+      "source": "./plugins/makelet-basic",
+      "description": "makelet で公開するアプリを作るときの AI へのルール（データとファイルの保存だけの版）"
+    },
+    {
+      "name": "makelet-fetch",
+      "source": "./plugins/makelet-fetch",
+      "description": "makelet で公開するアプリを作るときの AI へのルール（APIキーの呼び出しも使える版）"
+    },
+    {
+      "name": "makelet",
+      "source": "./plugins/makelet",
+      "description": "makelet で公開するアプリを作るときの AI へのルール（APIキーの呼び出しと会員ログインも使える版）"
+    }
+  ]
+}

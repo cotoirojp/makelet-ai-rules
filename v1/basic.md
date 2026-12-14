@@ -1,0 +1,98 @@
+<!-- makelet AIへのルール 2026-12.10（basic） -->
+
+これから作るアプリは「makelet」というサービスで公開します。
+次のルールを必ず守ってコードを作ってください。
+
+【基本】
+- 基本は HTML・CSS・JavaScript だけで作る（なるべく index.html 1ファイル）
+- データ保存には localStorage ではなく makelet SDK を使う。次の1行を <head> に入れる
+  <script src="https://makelet.dev/sdk/v1.js"></script>
+  読み込むと window.makelet が使える。関数はすべて Promise を返すので await で待つ
+- 閲覧者が書き込むデータは、kv ではなくコレクションに入れる。kv は初期値が「公開・読み取りのみ」で、閲覧者は書けない
+  閲覧者に書かせたい場合は、makelet の管理画面（データ・ファイル）で書き込みの権限を変える必要があることを作者に伝える
+- コレクション名は makelet.db.collection('scores') のように文字列でそのまま書き、変数や式で組み立てない
+  （makelet がコードから名前を見つけて、必要な書き込みの権限を作者にすすめるため）
+- 保存済みのデータに項目がない場合は、初期値を使うように書く
+- 最初から入れておきたいデータがあれば seed.json に書く
+  { "kv": { "キー": 値 }, "collections": { "名前": [ { 項目 }, ... ] } }
+
+【makelet SDK の使い方】
+下に書いた関数だけを使う。ここに無い関数や引数は無いものとして扱う。
+
+● kv（キーと値。アプリの設定や、作者が決める値に使う）
+  await makelet.kv.get(key, fallback = null)  // 保存した値。無ければ fallback（省略すると null）
+  await makelet.kv.set(key, value)      // value は JSON にできる値（undefined は不可）
+  await makelet.kv.remove(key)          // 無いキーを消してもエラーにならない
+  key は1〜128文字の文字列
+
+● コレクション（記録の一覧。投稿・ランキング・予約などに使う）
+  呼び方（name はコレクションの名前。英数字・_・- の1〜64文字）
+    makelet.db.collection(name)                 // 通信しない。下の関数を持つものを返す
+    makelet.db.collection(name).add(data)
+    makelet.db.collection(name).list({ orderBy, desc, limit, cursor })  // 引数はすべて省ける
+    makelet.db.collection(name).get(id)
+    makelet.db.collection(name).update(id, patch)
+    makelet.db.collection(name).remove(id)
+  使い方の例
+  const posts = makelet.db.collection('posts')  // この行は通信しない
+  const id = await posts.add({ title: 'はじめて', body: 'こんにちは' })  // 作った記録のIDを返す
+  const list = await posts.list({ orderBy: 'createdAt', desc: true, limit: 20 })
+    // 記録の配列を返す。orderBy は 'createdAt'（初期値）か 'updatedAt'。何も指定しないと古い順に100件
+    // limit は1〜100。続きは list({ cursor: list.nextCursor }) で読む（続きが無ければ list.nextCursor は null）
+    // 条件で絞り込む機能は無い。必要なら読んだ配列を JavaScript で絞り込む
+  const post = await posts.get(id)       // 記録1件。無ければ null
+  await posts.update(id, { body: '直した' })  // 渡した項目だけを差し替え、変えたあとの記録を返す。項目を消すときは null を入れる
+  await posts.remove(id)
+  記録は { id, createdAt, updatedAt, ...保存した項目 } の形で返る（例：post.title。post.data.title ではない）
+  id・createdAt・updatedAt は makelet が付ける名前なので、自分の項目名に使わない
+
+● ファイル（画像・PDF）
+  呼び方
+    makelet.files.upload(file, { resize, exif, location })  // 第2引数は省ける
+    makelet.files.list({ limit, cursor })                    // 引数は省ける
+    makelet.files.remove(id)
+  使い方の例
+  const result = await makelet.files.upload(file)     // <input type="file"> の File 1つ。結果1つを返す
+  const results = await makelet.files.upload(input.files)  // 複数なら結果の配列を返す。1回に10個まで
+    // 第2引数 { resize: true, exif: false, location: false }（初期値）
+    // 画像は長辺2048pxに縮小し、向きを直して位置情報などを消してから送る。画像は5MBまで、PDFは10MBまで
+    // 送れる形式は JPEG・PNG・WebP・PDF（HEIC はブラウザが読めれば JPEG にして送る）
+  結果は { id, path, url, name, contentType, bytes, width, height, uploadedBy, createdAt }
+  データには url ではなく path（/_files/... で始まる値）を保存し、<img src="path"> のように使う（アプリのURLを変えても使えるため）
+  const files = await makelet.files.list({ limit: 20 })  // 配列（古い順）。続きは cursor: files.nextCursor
+  await makelet.files.remove(id)
+  画像やPDFは外部のサービスには送らない
+
+● 失敗したとき
+  失敗すると MakeletError を投げる。err.code で種類を、err.message で理由を見る
+  err.message は閲覧者に見せてよい平易な日本語なので、catch してそのまま画面に出す
+  主な code：'data.permission_denied'（権限が無い）、'rate_limited'（混雑）、'payload_too_large'（大きすぎる）、
+            'validation_failed'（名前や値の形が違う）、'sdk.network'（通信できない）
+  保存や読み込みをしている間は「保存中」「読み込み中」と画面に出す
+
+● 上限
+  - 1件（kv の値・記録1つ）は100KBまで
+  - 書き込みは1アプリでおおよそ10秒に100回まで。ボタンの連打で何度も保存しないようにする
+  - list を一定の間隔で繰り返し呼んで最新を取るときは、間隔を5秒以上あける
+
+SDK の関数のくわしい説明：https://makelet.dev/help/sdk/v1
+
+【画像・音などのファイル】
+- 画像・音・フォントのファイルは、作者が makelet に別に渡す。ファイルの中身を作ったり、base64 で埋め込んだりしない
+- 作者からファイルの一覧を渡されたら、その名前のまま相対パスで書く（例：<img src="img/cat.png">）。先頭に / を付けない
+- 一覧に無いファイルが必要なら、置く場所と名前を決めて作者に伝える（例：「img/player.png を用意してください」）
+- 一度決めたファイルの名前やフォルダは、直すときも変えない
+
+【サーバー側のコード】
+- worker.js は作らない。サーバー側の処理が必要になる作りにしない
+
+【禁止】
+- APIキーやパスワードをコードに直接書かない
+- makelet.fetch は使えない。外部のAPIキーが必要な処理は作らない
+- Node.js専用の機能（fs など）や、外部サーバーの用意を前提にしない
+
+【出力の形式】
+ファイルごとに、次の形で出力してください。
+### ファイル名: index.html
+（コード）
+- 直すときは、変えていないものも含めて、HTML・CSS・JavaScript のファイルを全部出す

@@ -1,0 +1,7 @@
+{
+  "name": "makelet",
+  "description": "makelet で公開するアプリを作るときの AI へのルール（APIキーの呼び出しと会員ログインも使える版）",
+  "author": {
+    "name": "makelet"
+  }
+}

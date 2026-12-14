@@ -1,0 +1,7 @@
+{
+  "name": "makelet-basic",
+  "description": "makelet で公開するアプリを作るときの AI へのルール（データとファイルの保存だけの版）",
+  "author": {
+    "name": "makelet"
+  }
+}
