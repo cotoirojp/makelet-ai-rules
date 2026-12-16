@@ -3,7 +3,7 @@ name: makelet
 description: makelet（AIで作ったウェブアプリを公開するサービス）で公開するアプリを、HTML・CSS・JavaScript で作る・直すときに使う。makelet SDK（makelet.kv・makelet.db.collection・makelet.files など）の使い方と、ファイルの出し方のルール。
 ---
 
-<!-- makelet AIへのルール 2026-12.11（fetch） -->
+<!-- makelet AIへのルール 2026-12.15（fetch） -->
 
 【最新のルールの読み方】
 - 使い始めに、次の URL を上から順に読み、最初に読めたものに書いてあるルールを守ってください。読めたときは、このファイルの下のルールより、そちらを優先します
@@ -18,7 +18,11 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
 次のルールを必ず守ってコードを作ってください。
 
 【基本】
-- 基本は HTML・CSS・JavaScript だけで作る（なるべく index.html 1ファイル）
+- 基本は HTML・CSS・JavaScript だけで作る
+- ファイルはできるだけ分ける。CSS は style.css、JavaScript は script.js のように index.html とは別のファイルにし、
+  index.html から相対パスで読む（<link rel="stylesheet" href="style.css">、<script src="script.js" defer></script>）
+  JavaScript が長くなったら、役割ごとにファイルを分け、読みこむ順に <script> を並べる
+- 一度決めたファイルの名前は、直すときも変えない
 - データ保存には localStorage ではなく makelet SDK を使う。次の1行を <head> に入れる
   <script src="https://makelet.dev/sdk/v1.js"></script>
   読み込むと window.makelet が使える。関数はすべて Promise を返すので await で待つ
@@ -134,7 +138,10 @@ SDK の関数のくわしい説明：https://makelet.dev/help/sdk/v1
 ファイルごとに、次の形で出力してください。
 ### ファイル名: index.html
 （コード）
-- 直すときは、変えていないものも含めて、HTML・CSS・JavaScript のファイルを全部出す
+- 最初に作るときは、すべてのファイルを出す
+- 直すときは、変えたファイルだけを出す。変えていないファイルは出さない（makelet が前のバージョンから引き継ぐ）
+- 変えたファイルは、一部だけでなく、ファイル全体を省かずに出す
+- ファイルを消す・名前を変えるときは、そのことを私に伝える（makelet の画面で消すため）
 - makelet.fetch を使うときは、すべてのファイルを出したあとの一番最後に、必要なシークレット（APIキーの名前）と使うサービス（送り先のホスト）を次の形で書く
   必要なシークレット：
   - OPENAI_KEY（使うサービス：api.openai.com）
