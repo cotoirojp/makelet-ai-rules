@@ -3,7 +3,7 @@ name: makelet
 description: makelet（AIで作ったウェブアプリを公開するサービス）で公開するアプリを、HTML・CSS・JavaScript で作る・直すときに使う。makelet SDK（makelet.kv・makelet.db.collection・makelet.files など）の使い方と、ファイルの出し方のルール。
 ---
 
-<!-- makelet AIへのルール 2026-12.14（basic） -->
+<!-- makelet AIへのルール 2026-12.17（basic） -->
 
 【最新のルールの読み方】
 - 使い始めに、次の URL を上から順に読み、最初に読めたものに書いてあるルールを守ってください。読めたときは、このファイルの下のルールより、そちらを優先します
@@ -26,7 +26,7 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
 - データ保存には localStorage ではなく makelet SDK を使う。次の1行を <head> に入れる
   <script src="https://makelet.dev/sdk/v1.js"></script>
   読み込むと window.makelet が使える。関数はすべて Promise を返すので await で待つ
-- 閲覧者が書き込むデータは、kv ではなくコレクションに入れる。kv は初期値が「公開・読み取りのみ」で、閲覧者は書けない
+- 閲覧者が書き込むデータは、kv ではなくコレクションに入れる。kv は初期値が「見るだけ」で、閲覧者は書けない
   閲覧者に書かせたい場合は、makelet の管理画面（データ・ファイル）で書き込みの権限を変える必要があることを作者に伝える
 - コレクション名は makelet.db.collection('scores') のように文字列でそのまま書き、変数や式で組み立てない
   （makelet がコードから名前を見つけて、必要な書き込みの権限を作者にすすめるため）
