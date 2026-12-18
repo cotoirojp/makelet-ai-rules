@@ -3,7 +3,7 @@ name: makelet
 description: makelet（AIで作ったウェブアプリを公開するサービス）で公開するアプリを、HTML・CSS・JavaScript で作る・直すときに使う。makelet SDK（makelet.kv・makelet.db.collection・makelet.files など）の使い方と、ファイルの出し方のルール。
 ---
 
-<!-- makelet AIへのルール 2026-12.17（basic） -->
+<!-- makelet AIへのルール 2026-12.20（basic） -->
 
 【最新のルールの読み方】
 - 使い始めに、次の URL を上から順に読み、最初に読めたものに書いてあるルールを守ってください。読めたときは、このファイルの下のルールより、そちらを優先します
@@ -23,6 +23,12 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
   index.html から相対パスで読む（<link rel="stylesheet" href="style.css">、<script src="script.js" defer></script>）
   JavaScript が長くなったら、役割ごとにファイルを分け、読みこむ順に <script> を並べる
 - 一度決めたファイルの名前は、直すときも変えない
+- グラフ・3D・ゲームなどのライブラリは、jsDelivr・unpkg・cdnjs のどれかから、版を書いて読む
+  https://cdn.jsdelivr.net/npm/名前@1.2.3/...
+  https://unpkg.com/名前@1.2.3/...
+  https://cdnjs.cloudflare.com/ajax/libs/名前/1.2.3/...
+  版は 1.2.3 のように最後まで書く。@latest や版を書かない URL、ほかの配信元は使わない
+- フォントは Google Fonts も使ってよい
 - データ保存には localStorage ではなく makelet SDK を使う。次の1行を <head> に入れる
   <script src="https://makelet.dev/sdk/v1.js"></script>
   読み込むと window.makelet が使える。関数はすべて Promise を返すので await で待つ
@@ -108,6 +114,7 @@ SDK の関数のくわしい説明：https://makelet.dev/help/sdk/v1
 - APIキーやパスワードをコードに直接書かない
 - makelet.fetch は使えない。外部のAPIキーが必要な処理は作らない
 - Node.js専用の機能（fs など）や、外部サーバーの用意を前提にしない
+- npm でのインストールやビルドが要る作り方にしない（package.json を作らない）
 
 【出力の形式】
 ファイルごとに、次の形で出力してください。

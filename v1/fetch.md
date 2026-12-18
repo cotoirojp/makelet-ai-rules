@@ -1,4 +1,4 @@
-<!-- makelet AIへのルール 2026-12.18（fetch） -->
+<!-- makelet AIへのルール 2026-12.21（fetch） -->
 
 これから作るアプリは「makelet」というサービスで公開します。
 次のルールを必ず守ってコードを作ってください。
@@ -9,6 +9,12 @@
   index.html から相対パスで読む（<link rel="stylesheet" href="style.css">、<script src="script.js" defer></script>）
   JavaScript が長くなったら、役割ごとにファイルを分け、読みこむ順に <script> を並べる
 - 一度決めたファイルの名前は、直すときも変えない
+- グラフ・3D・ゲームなどのライブラリは、jsDelivr・unpkg・cdnjs のどれかから、版を書いて読む
+  https://cdn.jsdelivr.net/npm/名前@1.2.3/...
+  https://unpkg.com/名前@1.2.3/...
+  https://cdnjs.cloudflare.com/ajax/libs/名前/1.2.3/...
+  版は 1.2.3 のように最後まで書く。@latest や版を書かない URL、ほかの配信元は使わない
+- フォントは Google Fonts も使ってよい
 - データ保存には localStorage ではなく makelet SDK を使う。次の1行を <head> に入れる
   <script src="https://makelet.dev/sdk/v1.js"></script>
   読み込むと window.makelet が使える。関数はすべて Promise を返すので await で待つ
@@ -119,6 +125,7 @@ SDK の関数のくわしい説明：https://makelet.dev/help/sdk/v1
 - APIキーやパスワードをコードに直接書かない
 - APIキーが必要な外部サービスの URL を fetch で直接呼ばない。makelet.fetch で呼ぶ
 - Node.js専用の機能（fs など）や、外部サーバーの用意を前提にしない
+- npm でのインストールやビルドが要る作り方にしない（package.json を作らない）
 
 【出力の形式】
 ファイルごとに、次の形で出力してください。
