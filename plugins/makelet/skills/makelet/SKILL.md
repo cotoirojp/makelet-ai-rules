@@ -3,7 +3,7 @@ name: makelet
 description: makelet（AIで作ったウェブアプリを公開するサービス）で公開するアプリを、HTML・CSS・JavaScript で作る・直すときに使う。makelet SDK（makelet.kv・makelet.db.collection・makelet.files など）の使い方と、ファイルの出し方のルール。
 ---
 
-<!-- makelet AIへのルール 2026-12.22（full） -->
+<!-- makelet AIへのルール 2026-12.25（full） -->
 
 【最新のルールの読み方】
 - 使い始めに、次の URL を上から順に読み、最初に読めたものに書いてあるルールを守ってください。読めたときは、このファイルの下のルールより、そちらを優先します
@@ -36,6 +36,9 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
   閲覧者に書かせたい場合は、makelet の管理画面（データ・ファイル）で書き込みの権限を変える必要があることを作者に伝える
 - コレクション名は makelet.db.collection('scores') のように文字列でそのまま書き、変数や式で組み立てない
   （makelet がコードから名前を見つけて、必要な書き込みの権限を作者にすすめるため）
+- 問い合わせ・申し込みのように、見る人が送るがほかの人には見せないデータは、そのためだけのコレクションに入れ、アプリの中でそのコレクションを list や get で読まない
+  （makelet の管理画面で権限を「足すだけ」にすると、ほかの人は読めなくなる）
+- 送ったあとは、送った内容と受付番号（add が返す id）を画面に出して、控えにしてもらう
 - 保存済みのデータに項目がない場合は、初期値を使うように書く
 - 最初から入れておきたいデータがあれば seed.json に書く
   { "kv": { "キー": 値 }, "collections": { "名前": [ { 項目 }, ... ] } }
@@ -72,8 +75,8 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
 
 ● ファイル（画像・PDF）
   呼び方
-    makelet.files.upload(file, { resize, exif, location })  // 第2引数は省ける
-    makelet.files.list({ limit, cursor })                    // 引数は省ける
+    makelet.files.upload(file, { resize, exif, location, folder })  // 第2引数は省ける。folder は下の「閲覧者のログイン」
+    makelet.files.list({ limit, cursor, folder })                    // 引数は省ける
     makelet.files.remove(id)
   使い方の例
   const result = await makelet.files.upload(file)     // <input type="file"> の File 1つ。結果1つを返す
@@ -81,7 +84,7 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
     // 第2引数 { resize: true, exif: false, location: false }（初期値）
     // 画像は長辺2048pxに縮小し、向きを直して位置情報などを消してから送る。画像は5MBまで、PDFは10MBまで
     // 送れる形式は JPEG・PNG・WebP・PDF（HEIC はブラウザが読めれば JPEG にして送る）
-  結果は { id, path, url, name, contentType, bytes, width, height, uploadedBy, createdAt }
+  結果は { id, path, url, name, contentType, bytes, width, height, uploadedBy, folder, createdAt }（会員が上げたものには ownerId も付く）
   データには url ではなく path（/_files/... で始まる値）を保存し、<img src="path"> のように使う（アプリのURLを変えても使えるため）
   const files = await makelet.files.list({ limit: 20 })  // 配列（古い順）。続きは cursor: files.nextCursor
   await makelet.files.remove(id)
@@ -130,6 +133,11 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
   loginButton.addEventListener('click', () => makelet.auth.login())  // 画面が移るので、このあとに処理を書かない
   await makelet.auth.logout()               // 画面は移らない。終わったら画面を作り直す
   const mine = await posts.list({ mine: true })  // ログイン中の会員が自分で足した記録だけ
+  「足すだけ」のコレクションで、送った人があとから自分の分を見直す必要があるときは、ログインした人だけに list({ mine: true }) で読ませる（変える・消すはできない）
+  会員だけに見せる画像や PDF は、名前を付けたフォルダに入れる。フォルダの名前は文字列でそのまま書く（コレクション名と同じ決まり）
+    const r = await makelet.files.upload(file, { folder: 'receipts' })  // r.folder は 'receipts'、r.ownerId は上げた会員の id
+    const receipts = await makelet.files.list({ folder: 'receipts' })   // そのフォルダのファイルだけ。folder を省くとフォルダなしのファイル
+    フォルダは data-permissions.json の "folders" に会員向けの値を書く（書かないフォルダは、見る人は上げられない）
   if (post.ownerId === user.id) { }         // 会員が足した記録には ownerId（足した会員の id）が付く。自分の記録かを見分ける
   ページを開くたびに makelet.auth.user() で確かめる（ログインから戻ってきたことは知らされない）
   会員ログインは、作者が makelet の管理画面の「会員」のタブでオンにしないと使えない
@@ -137,9 +145,11 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
   会員ログインを使うアプリで、見る人が書きこむコレクションがあるときは、コードと一緒に data-permissions.json を出す（seed.json と同じいちばん上の場所に置く）
     見る人が書きこむコレクションを1つ残らず書く。会員だけが使うなら会員向けの3つ、誰でも使うなら "append"（画面の名前は「見る・足す」。見る人が足せる）にする
     誰でも使うコレクションで、見る人が記録を変えたり消したりもするときだけ "read_write"（「見る・足す・変える・消す」。ほかの人の記録も変えたり消したりできる）にする
+    誰でも送れるが、ほかの人には見せないコレクション（問い合わせ・申し込みなど）は "add_only"（「足すだけ」）にする
     会員向けの書き込みの権限は3つ。"members_read"（「会員だけ見る」）・"member_own"（「誰でも見る／会員が足す・自分の記録を変える・消す」）・"member_private"（「会員が自分の記録だけ見る・足す・変える・消す」）
-    形：{ "version": 1, "collections": { "notes": "member_private", "board": "append" } }
-    collections だけを書く（kv と files は書かない）。コードのコレクション名と同じ名前を書く。コードを直したら、このファイルも直す
+    名前を付けたファイルのフォルダは "folders" に、会員向けの3つのどれかを書く（「足す」を「上げる」と読みかえる）。フォルダは10個まで
+    形：{ "version": 1, "collections": { "notes": "member_private", "board": "append" }, "folders": { "receipts": "member_private" } }
+    collections と folders だけを書く（kv と files は書かない）。コードのコレクション名と同じ名前を書く。コードを直したら、このファイルも直す
     このファイルを書いても権限は自動では変わらない（作者が makelet の画面で確かめて変える）
   会員のラベル（作者が会員に付ける印。例：有料会員。支払いの確かめとラベルを付けることは、作者が自分で行う）
     user.labels は、その会員のラベルの名前の配列（付いていなければ空の配列）。画面の出し分けに使う（例：user.labels.includes('有料会員')）

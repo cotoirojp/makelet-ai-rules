@@ -1,4 +1,4 @@
-# makelet SDK v1 の説明（1.3.0）
+# makelet SDK v1 の説明（1.4.0）
 
 makelet で公開するアプリから、データやファイルを保存するための SDK の説明です。アプリの HTML で `<script src="https://makelet.dev/sdk/v1.js"></script>` を読み込むと、`makelet` から使えます。ここに無い関数は使わないでください。
 
@@ -152,7 +152,7 @@ makelet で公開するアプリから、データやファイルを保存する
 
 ### `makelet.db.collection(name).add(data)`
 
-記録を1つ足します。閲覧者のページから足すには、そのコレクションの権限を「見る・足す」か「見る・足す・変える・消す」にする必要があります。id・createdAt・updatedAt・ownerId は makelet が付ける名前なので、data に入れても保存されません。
+記録を1つ足します。閲覧者のページから足すには、そのコレクションの権限を「足すだけ」「見る・足す」「見る・足す・変える・消す」のどれかにする必要があります。「足すだけ」にしたコレクションは、見る人が足せますが、入った記録はほかの見る人には読めません（問い合わせ・申し込みのフォームに使います。作った人は管理画面の「データ」で見ます）。id・createdAt・updatedAt・ownerId は makelet が付ける名前なので、data に入れても保存されません。
 
 | 引数 | 型 | 初期値 | 意味 |
 |---|---|---|---|
@@ -204,7 +204,7 @@ makelet で公開するアプリから、データやファイルを保存する
 
 ### `makelet.db.collection(name).list({ orderBy, desc, limit, cursor, mine })`
 
-記録をまとめて読みます。何も指定しないと、古い順に100件です。続きがあるときは、返ってきた配列の nextCursor を cursor に渡して続きを読みます。条件で絞り込む機能はありません。読んだ配列を JavaScript で絞り込んでください。だれでも読めます。
+記録をまとめて読みます。何も指定しないと、古い順に100件です。続きがあるときは、返ってきた配列の nextCursor を cursor に渡して続きを読みます。条件で絞り込む機能はありません。読んだ配列を JavaScript で絞り込んでください。だれでも読めます。権限が「足すだけ」のコレクションは読めません。ログインした会員が mine: true で自分の足した記録を読むときだけ読めます。
 
 | 引数 | 型 | 初期値 | 意味 |
 |---|---|---|---|
@@ -221,6 +221,7 @@ makelet で公開するアプリから、データやファイルを保存する
 | `sdk.invalid_argument` | コレクションの名前が空の文字列 |
 | `validation_failed` | コレクションの名前が決まり（英数字・_・- の1〜64文字）に合わない |
 | `validation_failed` | limit が1〜100の整数でない、orderBy や cursor が正しくない、mine が true / false でない |
+| `data.permission_denied` | コレクションの権限が「足すだけ」（`err.details.reason` が `'add_only'`）。会員ログインがオンのアプリでログインした会員の mine: true だけは読める |
 | `member.login_required` | 会員だけが読めるコレクションや mine: true を、ログインしていない人が読んだ |
 | `sdk.not_on_makelet` | makelet で公開したアプリのページの外（自分のパソコンで開いたファイルなど）で呼んだ |
 | `sdk.network` | 通信できない、または時間内に返事が来ない |
@@ -254,7 +255,7 @@ makelet で公開するアプリから、データやファイルを保存する
 
 ### `makelet.db.collection(name).get(id)`
 
-ID を指定して、記録を1つ読みます。無いときは null を返します（エラーにはなりません）。一覧から1件を開くページで使います。だれでも読めます。
+ID を指定して、記録を1つ読みます。無いときは null を返します（エラーにはなりません）。一覧から1件を開くページで使います。だれでも読めます。権限が「足すだけ」のコレクションは、ログインした会員が自分の足した記録を読むときだけ読めます（ほかの人の記録は null）。
 
 | 引数 | 型 | 初期値 | 意味 |
 |---|---|---|---|
@@ -267,7 +268,8 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
 | `sdk.invalid_argument` | コレクションの名前が空の文字列 |
 | `validation_failed` | コレクションの名前が決まり（英数字・_・- の1〜64文字）に合わない |
 | `sdk.invalid_argument` | id が文字列でない、または空の文字列 |
-| `member.login_required` | 会員だけが読めるコレクションを、ログインしていない人が読んだ |
+| `data.permission_denied` | コレクションの権限が「足すだけ」で、会員ログインがオンでない（`err.details.reason` が `'add_only'`） |
+| `member.login_required` | 会員だけが読めるコレクションや、「足すだけ」のコレクションを、ログインしていない人が読んだ（会員ログインがオンのアプリ） |
 | `sdk.not_on_makelet` | makelet で公開したアプリのページの外（自分のパソコンで開いたファイルなど）で呼んだ |
 | `sdk.network` | 通信できない、または時間内に返事が来ない |
 
@@ -394,7 +396,7 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
 
 ## ファイル（画像・PDF）
 
-### `makelet.files.upload(file, { resize, exif, location })`
+### `makelet.files.upload(file, { resize, exif, location, folder })`
 
 画像や PDF をアップロードします。画像は、ブラウザの中で向きを直し、撮った場所などの写真の情報（EXIF）を消してから送ります。閲覧者のページから送るには、ファイルの権限を「見る・上げる」か「見る・上げる・消す」にする必要があります。データに保存するときは、url ではなく path を保存します（アプリの URL を変えても使えるため）。
 
@@ -404,19 +406,21 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
 | `resize` | true / false | `true` | true なら画像の長い辺を2048px に縮める。false でも向きの直しと写真の情報（EXIF）の削除は行い、5MB の上限も同じ |
 | `exif` | true / false | `false` | true なら、撮った日時・機種・元の大きさを結果の exif に入れる |
 | `location` | true / false | `false` | exif: true と一緒のときだけ効く。撮った場所（緯度・経度）を結果に入れる。入れる前に、閲覧者に「渡してもいいですか？」と確かめる。断られたら location は null |
+| `folder` | 文字列 | `なし` | 入れるフォルダの名前（英数字と _ - の64文字まで。例：`receipts`）。省くとフォルダなし。会員だけに見せる画像や PDF は、名前を付けたフォルダに入れ、管理画面でそのフォルダの権限を選ぶ |
 
-戻り値：file が1つなら結果1つ、配列や FileList なら結果の配列。結果は `{ id, url, path, name, contentType, bytes, width, height, uploadedBy, createdAt }`。exif: true のときは `exif: { takenAt, camera, originalWidth, originalHeight, location }` も付く（分からない項目は null。PDF は exif が null）
+戻り値：file が1つなら結果1つ、配列や FileList なら結果の配列。結果は `{ id, url, path, name, contentType, bytes, width, height, uploadedBy, folder, createdAt }`（folder は 1.4 から。フォルダなしは空の文字列）。会員が上げたファイルには `ownerId`（会員の ID）も付く。exif: true のときは `exif: { takenAt, camera, originalWidth, originalHeight, location }` も付く（分からない項目は null。PDF は exif が null）
 
 | 起きるエラーの code | いつ |
 |---|---|
-| `sdk.invalid_argument` | file が File・File の配列・FileList でない |
+| `sdk.invalid_argument` | file が File・File の配列・FileList でない。folder の名前が正しくない |
 | `validation_failed` | 1回に10個より多く送ろうとした（何も送らない） |
 | `files.unsupported_type` | 使えない形式のファイルがある（何も送らない）。使えるのは JPEG・PNG・WebP・PDF と、ブラウザが読めれば HEIC |
 | `payload_too_large` | 縮めたあとの画像が5MB、PDF が10MB より大きい |
 | `files.broken` | ファイルが壊れている |
 | `files.dimensions_too_large` | 画像の縦や横が大きすぎる |
 | `files.blocked` | アップロードできないファイル |
-| `data.permission_denied` | ファイルの権限が「見るだけ」（初め） |
+| `data.permission_denied` | ファイルの権限が「見るだけ」（初め）。名前を付けたフォルダの権限で上げられない |
+| `member.login_required` | 会員だけが上げられるフォルダに、ログインしていない人が上げようとした |
 | `quota_exceeded` | ファイルを保存できる量がいっぱい |
 | `maintenance` | makelet がアップロードを止めている |
 | `rate_limited` | 書き込みが多すぎる（1アプリでおおよそ10秒に100回まで）。1回だけ自動で待って送り直し、それでも混んでいるとき |
@@ -452,20 +456,24 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
 </script>
 ```
 
-### `makelet.files.list({ limit, cursor })`
+### `makelet.files.list({ limit, cursor, folder })`
 
-アップロードしたファイルの一覧を、古い順に読みます。何も指定しないと100件です。続きは nextCursor を cursor に渡して読みます。だれでも読めます。
+アップロードしたファイルの一覧を、古い順に読みます。何も指定しないと100件です。続きは nextCursor を cursor に渡して読みます。1つのフォルダのファイルだけを返します。フォルダなしのファイルはだれでも読めます。名前を付けたフォルダは、そのフォルダの権限で見られる人だけが読めます（「自分のものだけ見る」なら、ログインしている会員が上げたファイルだけ）。
 
 | 引数 | 型 | 初期値 | 意味 |
 |---|---|---|---|
 | `limit` | 数 | `100` | 1回に読む数。1〜100 |
 | `cursor` | 文字列 か null | `null` | 続きを読むときに、前の結果の nextCursor を渡す |
+| `folder` | 文字列 | `なし` | 読むフォルダの名前。省くとフォルダなしのファイル |
 
 戻り値：ファイルの配列（nextCursor 付き）。1つずつの形は files.upload の結果と同じ（exif は無い）
 
 | 起きるエラーの code | いつ |
 |---|---|
 | `validation_failed` | limit が1〜100の整数でない、cursor が正しくない |
+| `sdk.invalid_argument` | folder の名前が正しくない |
+| `member.login_required` | 会員だけが読めるフォルダを、ログインしていない人が読んだ |
+| `data.permission_denied` | 読めないフォルダを読んだ（ラベルの会員だけのフォルダなど） |
 | `sdk.not_on_makelet` | makelet で公開したアプリのページの外（自分のパソコンで開いたファイルなど）で呼んだ |
 | `sdk.network` | 通信できない、または時間内に返事が来ない |
 
@@ -1055,7 +1063,7 @@ AI のサービスや天気のサービスなど、APIキーが要る外のサ�
 | `quota_exceeded` | 429 | データやファイルを保存できる量、月のアクセス数、または makelet.fetch のアカウント全体の1日の回数の上限に達した |
 | `maintenance` | 503 | makelet が機能を一時的に止めている |
 | `internal_error` | 500 | makelet の中で思わぬことが起きた |
-| `data.permission_denied` | 403 | 権限で許されていない書き込みや削除をした。管理画面の「データ」「ファイル」で権限を変える。権限が「ラベルの会員だけ見る」のコレクションを、ラベルの無い会員が読んだときにも出て、`err.details.reason` が `'label_required'` になる（1.3 から） |
+| `data.permission_denied` | 403 | 権限で許されていない書き込みや削除をした。管理画面の「データ」「ファイル」で権限を変える。権限が「ラベルの会員だけ見る」のコレクションを、ラベルの無い会員が読んだときにも出て、`err.details.reason` が `'label_required'` になる（1.3 から）。権限が「足すだけ」のコレクションを読んだときにも出て、`err.details.reason` が `'add_only'` になる |
 | `data.app_suspended` | 403 | アプリが運営に止められている |
 | `data.class_only` | 403 | クラスの中だけで使えるアプリを、クラスの外から使おうとした |
 | `data.app_ended` | 410 | アプリの公開が終わった |
@@ -1132,7 +1140,8 @@ AI のサービスや天気のサービスなど、APIキーが要る外のサ�
 - 中身は `version` と `collections` を持つ JSON のオブジェクトです。`version` はいまは `1` だけで、必ず書きます
 - `collections`：コレクションの名前（英数字・_・- の1〜64文字）と権限の組。`kv` と `files` は書きません（書いても読まれません）
 - 会員だけが使うコレクションは、会員向けの3つのどれかにします。`members_read`（権限の画面の名前は「会員だけ見る」。ログインした会員だけが見られる）・`member_own`（「誰でも見る／会員が足す・自分の記録を変える・消す」。誰でも見られて、会員が足せて、自分が足した記録だけを変えたり消したりできる）・`member_private`（「会員が自分の記録だけ見る・足す・変える・消す」。ほかの人の記録は見えない）
-- だれでも使うコレクションは、`append`（「見る・足す」。見る人が足せる）か `read_write`（「見る・足す・変える・消す」。見る人が、ほかの人の記録も変えたり消したりできる）にします。`read_only`（「見るだけ」）も書けます
+- だれでも使うコレクションは、`append`（「見る・足す」。見る人が足せる）か `read_write`（「見る・足す・変える・消す」。見る人が、ほかの人の記録も変えたり消したりできる）にします。`read_only`（「見るだけ」）も書けます。問い合わせ・申し込みのように、見る人が送るがほかの人には見せないコレクションは `add_only`（「足すだけ」）にします
+- `folders`（1.4 から）：`files.upload(file, { folder: '名前' })` で名前を付けたフォルダに上げるファイルを、会員だけに見せるときに書きます。フォルダの名前（コレクションと同じ決まり）と、会員向けの3つのどれか（`members_read`・`member_own`・`member_private`）の組です。意味はコレクションの「足す」を「上げる」と読みかえます。フォルダは10個まで
 - 見る人が書きこむコレクションを、1つも抜かさずに書きます。書かれていないコレクションは、会員だけかだれでもかが分かりません
 - コードのコレクションの名前と、ここに書く名前を同じにします。コードを直したら、このファイルも直します
 - 形が正しくないファイルは使われません
@@ -1141,6 +1150,7 @@ AI のサービスや天気のサービスなど、APIキーが要る外のサ�
 
 - data-permissions.json 全体で64KB まで（超えると使われません）
 - コレクションは100個まで（101個目からは使われません）
+- フォルダは10個まで（11個目からは使われません）
 
 ```json
 {
