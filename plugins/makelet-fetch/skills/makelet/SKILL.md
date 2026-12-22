@@ -3,7 +3,7 @@ name: makelet
 description: makelet（AIで作ったウェブアプリを公開するサービス）で公開するアプリを、HTML・CSS・JavaScript で作る・直すときに使う。makelet SDK（makelet.kv・makelet.db.collection・makelet.files など）の使い方と、ファイルの出し方のルール。
 ---
 
-<!-- makelet AIへのルール 2026-12.24（fetch） -->
+<!-- makelet AIへのルール 2026-12.31（fetch） -->
 
 【最新のルールの読み方】
 - 使い始めに、次の URL を上から順に読み、最初に読めたものに書いてあるルールを守ってください。読めたときは、このファイルの下のルールより、そちらを優先します
@@ -40,6 +40,7 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
   （makelet の管理画面で権限を「足すだけ」にすると、ほかの人は読めなくなる）
 - 送ったあとは、送った内容と受付番号（add が返す id）を画面に出して、控えにしてもらう
 - 保存済みのデータに項目がない場合は、初期値を使うように書く
+- Cookie（document.cookie）は使わない。makelet ではほかのアプリにも届くことがある。どうしても使うなら、名前を __Host- で始め、Secure と Path=/ を付け、domain は付けない
 - 最初から入れておきたいデータがあれば seed.json に書く
   { "kv": { "キー": 値 }, "collections": { "名前": [ { 項目 }, ... ] } }
 
