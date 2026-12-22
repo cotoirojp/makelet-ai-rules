@@ -1,4 +1,4 @@
-# makelet SDK v1 の説明（1.4.0）
+# makelet SDK v1 の説明（1.5.0）
 
 makelet で公開するアプリから、データやファイルを保存するための SDK の説明です。アプリの HTML で `<script src="https://makelet.dev/sdk/v1.js"></script>` を読み込むと、`makelet` から使えます。ここに無い関数は使わないでください。
 
@@ -384,6 +384,75 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
     } catch (err) {
       msg.textContent = err.message;
     }
+  });
+</script>
+```
+
+### `makelet.db.collection(name).onChange(callback, { mine, onError })`
+
+コレクションの記録が足されたり、変わったり、消されたりしたときに、すぐ知らせてもらう関数です（1.5 から）。チャットや、みんなで使う一覧に使います。最初に list で読んで画面に出し、onChange で届いた変化を画面に足していきます。`{ type: 'reset' }` が届いたら、知らせを取りこぼした可能性があるので list で読み直します。読む権限の無いコレクションや記録の知らせは届きません。作者のプランによっては使えず、そのときは onError に realtime.not_allowed が届きます。onChange は例外を投げません。エラーは onError に届きます（onError が無いときはブラウザのコンソールに出ます）。
+
+| 引数 | 型 | 初期値 | 意味 |
+|---|---|---|---|
+| `callback` | 関数 | （省けない） | 変わったときに呼ばれる関数。`{ type: 'add', record }`（足された）・`{ type: 'update', record }`（変わった）・`{ type: 'remove', id }`（消された）・`{ type: 'reset' }`（list で読み直す）のどれかを受け取る。record は list と同じ平らな形 |
+| `onError` | 関数 | `なし` | つながらないときに、MakeletError を受け取る関数。画面に err.message を出すのに使う |
+
+戻り値：知らせを止める関数。呼ぶと、そのあとは callback が呼ばれない。何度呼んでもよい
+
+| 起きるエラーの code | いつ |
+|---|---|
+| `sdk.invalid_argument` | コレクションの名前が空の文字列（onError に届く） |
+| `validation_failed` | コレクションの名前が決まり（英数字・_・- の1〜64文字）に合わない（onError に届く） |
+| `sdk.invalid_argument` | callback が関数でない（onError に届く） |
+| `realtime.not_allowed` | 作者のプランでは、この機能が使えない |
+| `realtime.unavailable` | makelet がこの機能を一時的に止めている |
+| `realtime.too_many_connections` | このアプリにつながっている人が多すぎる。SDK が少し待ってつなぎ直し、3回続けて断られたとき |
+| `data.permission_denied` | コレクションの権限が「足すだけ」などで、読めない |
+| `sdk.not_on_makelet` | makelet で公開したアプリのページの外で呼んだ |
+
+上限：
+- 1つのアプリにつながっていられる人の数には上限がある（作者のプランによる）
+- 同じページで同じコレクションに何回 onChange を呼んでも、つながりは1つにまとめる
+
+例：
+
+```html
+<ul id="list"></ul>
+<p id="msg"></p>
+<script>
+  const posts = makelet.db.collection('posts');
+  const ul = document.querySelector('#list');
+  const items = new Map(); // id → 記録
+
+  function render() {
+    ul.textContent = '';
+    for (const post of items.values()) {
+      const li = document.createElement('li');
+      li.textContent = post.body;
+      ul.append(li);
+    }
+  }
+
+  async function load() {
+    try {
+      const records = await posts.list({ limit: 50 });
+      items.clear();
+      for (const post of records) items.set(post.id, post);
+      render();
+    } catch (err) {
+      document.querySelector('#msg').textContent = err.message;
+    }
+  }
+
+  // 最初に list で読み、onChange で届いた変化を足していく
+  load();
+  posts.onChange((change) => {
+    if (change.type === 'add' || change.type === 'update') items.set(change.record.id, change.record);
+    if (change.type === 'remove') items.delete(change.id);
+    if (change.type === 'reset') return load(); // 取りこぼしたかもしれないので読み直す
+    render();
+  }, {
+    onError: (err) => { document.querySelector('#msg').textContent = err.message; },
   });
 </script>
 ```
@@ -862,7 +931,7 @@ AI のサービスや天気のサービスなど、APIキーが要る外のサ�
 | `sdk.not_on_makelet` | — | makelet で公開したアプリのページの外（自分のパソコンで開いたファイル、AI のチャットの中の表示など）で呼んだ。プレビューで試してください |
 | `sdk.network` | — | 通信できない、または時間内（15秒。アップロードは60秒、makelet.fetch は120秒）に返事が来ない |
 | `sdk.invalid_argument` | — | 引数の形が違う（JSON にできない値、空の名前、makelet.fetch の名前や path の形、makelet.auth.login の provider など） |
-| `sdk.not_available` | — | まだ使えない関数（onChange）を呼んだ |
+| `sdk.not_available` | — | まだ使えない機能を呼んだ。onChange では、ブラウザが WebSocket を使えないとき（onError に届く） |
 | `validation_failed` | 400 | 名前や値の形が決まりに合わない（キーが長すぎる、limit が範囲の外、11個以上のファイル、makelet.fetch の method や headers の形など） |
 | `not_found` | 404 | 変えようとした記録や、消そうとしたファイルが無い |
 | `payload_too_large` | 413 | 値や記録が100KB、画像が5MB、PDF が10MB、makelet.fetch で送る中身が1MB より大きい |
@@ -886,6 +955,9 @@ AI のサービスや天気のサービスなど、APIキーが要る外のサ�
 | `secrets.limit_reached` | 429 | その APIキーの1日の回数（作った人が決める）を使い切った。日本時間の0時に戻る |
 | `secrets.upstream_failed` | 502 | 外のサービスにつながらなかった |
 | `secrets.upstream_timeout` | 504 | 外のサービスが60秒たっても返事をしなかった |
+| `realtime.not_allowed` | — | 作者のプランでは onChange が使えない。つなぎ直さない |
+| `realtime.unavailable` | — | makelet が onChange を一時的に止めている。つなぎ直さない。ページを開き直すと使えることがある |
+| `realtime.too_many_connections` | — | このアプリにつながっている人が多すぎる。SDK が30秒待ってつなぎ直し、3回続けて断られたとき |
 
 ## 上限
 

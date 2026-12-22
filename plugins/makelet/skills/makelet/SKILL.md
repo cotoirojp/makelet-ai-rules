@@ -3,7 +3,7 @@ name: makelet
 description: makelet（AIで作ったウェブアプリを公開するサービス）で公開するアプリを、HTML・CSS・JavaScript で作る・直すときに使う。makelet SDK（makelet.kv・makelet.db.collection・makelet.files など）の使い方と、ファイルの出し方のルール。
 ---
 
-<!-- makelet AIへのルール 2026-12.32（full） -->
+<!-- makelet AIへのルール 2026-12.37（full） -->
 
 【最新のルールの読み方】
 - 使い始めに、次の URL を上から順に読み、最初に読めたものに書いてあるルールを守ってください。読めたときは、このファイルの下のルールより、そちらを優先します
@@ -165,6 +165,38 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
   「アカウント」のリンクを置き、<a href="/_makelet/member">アカウント</a> のように /_makelet/member に向ける（ログアウトと会員をやめる窓口）
   パスワードやメールアドレスを自分で集めない（ログインは makelet と Google が行う）
 
+● データの変化をすぐ受け取る（チャット・みんなで使う一覧など）
+  呼び方
+    makelet.db.collection(name).onChange(callback, { mine, onError })  // 第2引数は省ける。知らせを止める関数を返す
+  使い方の例
+  const messages = makelet.db.collection('messages')
+  const items = new Map()  // id ごとに記録を持つ
+  async function load() {
+    const list = await messages.list({ orderBy: 'createdAt', desc: true, limit: 50 })
+    items.clear()
+    for (const m of list) items.set(m.id, m)
+    render()
+  }
+  await load()  // 最初に list で読んで画面に出す
+  const stop = messages.onChange((change) => {
+    if (change.type === 'add' || change.type === 'update') items.set(change.record.id, change.record)  // record は list と同じ形
+    if (change.type === 'remove') items.delete(change.id)
+    if (change.type === 'reset') return load()  // 知らせを取りこぼしたかもしれないので、list で読み直す
+    render()
+  }, {
+    onError: (err) => { msgEl.textContent = err.message },  // onChange は例外を投げない。エラーはここに届く
+  })
+  届く change は { type: 'add', record }・{ type: 'update', record }・{ type: 'remove', id }・{ type: 'reset' } のどれか
+  自分で add・update・remove した分も届く。画面の記録は id で持ち、同じ記録を二重に出さない
+  mine: true にすると、ログイン中の会員が自分で足した記録の知らせだけが届く（list の mine と同じ）
+  読む権限の無いコレクションや記録の知らせは届かない
+  stop() は、その画面をもう見ないときだけ呼ぶ（ページを閉じるときは呼ばなくてよい）
+  主な code：'realtime.not_allowed'（このアプリでは使えない）、'realtime.unavailable'（makelet が一時的に止めている）、
+            'realtime.too_many_connections'（つながっている人が多すぎる）
+  次のときは onChange の代わりに、list を5秒以上の間隔で繰り返し呼んで読み直す
+    - makelet.features.realtime が true でないとき（古い SDK）
+    - onError に届いた err.code が 'realtime.not_allowed' のとき（作者のプランでは使えない）
+
 ● 失敗したとき
   失敗すると MakeletError を投げる。err.code で種類を、err.message で理由を見る
   err.message は閲覧者に見せてよい平易な日本語なので、catch してそのまま画面に出す
@@ -175,7 +207,7 @@ description: makelet（AIで作ったウェブアプリを公開するサービ�
 ● 上限
   - 1件（kv の値・記録1つ）は100KBまで
   - 書き込みは1アプリでおおよそ10秒に100回まで。ボタンの連打で何度も保存しないようにする
-  - list を一定の間隔で繰り返し呼んで最新を取るときは、間隔を5秒以上あける
+  - 最新を取るために list を一定の間隔で繰り返し呼ばない。上の onChange を使う（使えないときだけ、間隔を5秒以上あけて list を呼ぶ）
 
 SDK の関数のくわしい説明：https://makelet.dev/help/sdk/v1
 
