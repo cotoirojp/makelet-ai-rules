@@ -20,7 +20,7 @@
     {
       "name": "makelet",
       "source": "./plugins/makelet",
-      "description": "makelet で公開するアプリを作るときの AI へのルール（APIキーの呼び出しと会員ログインも使える版）"
+      "description": "makelet で公開するアプリを作るときの AI へのルール（APIキーの呼び出しと会員ログインも使える版。サーバー側の worker.js は、スタンダードプランと招待プランだけ）"
     }
   ]
 }
