@@ -390,7 +390,7 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
 
 ### `makelet.db.collection(name).onChange(callback, { mine, onError })`
 
-コレクションの記録が足されたり、変わったり、消されたりしたときに、すぐ知らせてもらう関数です（1.5 から）。チャットや、みんなで使う一覧に使います。最初に list で読んで画面に出し、onChange で届いた変化を画面に足していきます。`{ type: 'reset' }` が届いたら、知らせを取りこぼした可能性があるので list で読み直します。読む権限の無いコレクションや記録の知らせは届きません。作者のプランによっては使えず、そのときは onError に realtime.not_allowed が届きます。onChange は例外を投げません。エラーは onError に届きます（onError が無いときはブラウザのコンソールに出ます）。
+コレクションの記録が足されたり、変わったり、消されたりしたときに、すぐ知らせてもらう関数です（1.5 から）。チャットや、みんなで使う一覧に使います。最初に list で読んで画面に出し、onChange で届いた変化を画面に足していきます。`{ type: 'reset' }` が届いたら、知らせを取りこぼした可能性があるので list で読み直します。読む権限の無いコレクションや記録の知らせは届きません。onChange は例外を投げません。エラーは onError に届きます（onError が無いときはブラウザのコンソールに出ます）。
 
 | 引数 | 型 | 初期値 | 意味 |
 |---|---|---|---|
@@ -404,14 +404,13 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
 | `sdk.invalid_argument` | コレクションの名前が空の文字列（onError に届く） |
 | `validation_failed` | コレクションの名前が決まり（英数字・_・- の1〜64文字）に合わない（onError に届く） |
 | `sdk.invalid_argument` | callback が関数でない（onError に届く） |
-| `realtime.not_allowed` | 作者のプランでは、この機能が使えない |
 | `realtime.unavailable` | makelet がこの機能を一時的に止めている |
 | `realtime.too_many_connections` | このアプリにつながっている人が多すぎる。SDK が少し待ってつなぎ直し、3回続けて断られたとき |
 | `data.permission_denied` | コレクションの権限が「足すだけ」などで、読めない |
 | `sdk.not_on_makelet` | makelet で公開したアプリのページの外で呼んだ |
 
 上限：
-- 1つのアプリにつながっていられる人の数には上限がある（作者のプランによる）
+- 1つのアプリにつながっていられる人の数には上限がある
 - 同じページで同じコレクションに何回 onChange を呼んでも、つながりは1つにまとめる
 
 例：
@@ -830,7 +829,6 @@ ID を指定して、記録を1つ読みます。無いときは null を返し�
 | `files.broken` | 400 | ファイルが壊れている |
 | `files.dimensions_too_large` | 400 | 画像の縦や横が大きすぎる |
 | `files.blocked` | 403 | アップロードできないファイル |
-| `realtime.not_allowed` | — | 作者のプランでは onChange が使えない。つなぎ直さない |
 | `realtime.unavailable` | — | makelet が onChange を一時的に止めている。つなぎ直さない。ページを開き直すと使えることがある |
 | `realtime.too_many_connections` | — | このアプリにつながっている人が多すぎる。SDK が30秒待ってつなぎ直し、3回続けて断られたとき |
 
